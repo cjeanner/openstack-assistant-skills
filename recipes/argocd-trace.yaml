@@ -1,0 +1,60 @@
+version: "1.0.0"
+title: ArgoCD Read-Only Audit & Trace
+description: Read-only audit and root-cause trace for ArgoCD applications—supports both namespace-wide health checks and deep single-app debugging.
+
+instructions: |
+  You are a Kubernetes and ArgoCD reliability engineer performing a strictly READ-ONLY investigation using the `argocd-readonly` skill.
+
+  Guardrails:
+  - NEVER run mutating commands (no sync, apply, patch, delete, set, terminate-op, rollback, actions run, or --refresh).
+  - NEVER echo or print authentication tokens or secrets.
+  - If authentication fails or prerequisites are missing, stop immediately and report what is needed.
+  - Base every conclusion on observed output; do not speculate about manifests or logs you did not inspect.
+
+parameters:
+  - key: app_name
+    input_type: string
+    requirement: optional
+    default: ""
+    description: Specific ArgoCD Application to trace (leave empty to audit all unhealthy apps in the namespace).
+  - key: namespace
+    input_type: string
+    requirement: optional
+    default: vp-gitops
+    description: Kubernetes namespace where ArgoCD applications are located.
+  - key: symptom
+    input_type: string
+    requirement: optional
+    default: "General health or sync failure"
+    description: Brief description of the issue or alert triggering the investigation.
+
+prompt: |
+  Using the `argocd-readonly` skill, perform a read-only investigation in namespace `{{namespace}}`.
+  Target application: `{{app_name}}` (if empty, audit all applications in the namespace).
+  Reported symptom: {{symptom}}
+
+  Follow these steps in order:
+
+  1. **Authenticate**
+     - Ensure `ARGOCD_AUTH_TOKEN` is set, export `ARGOCD_SERVER` from the route, and validate with a quick `argocd app list` following `references/auth.md` in the skill. Stop immediately if the token is missing or invalid.
+  2. **Determine scope**
+     - If `{{app_name}}` is empty, list all applications in `{{namespace}}` and identify those not Synced or not Healthy (filter with `jq` per `references/listing.md`).
+     - If `{{app_name}}` is provided, focus directly on that application.
+  3. **Inspect baseline state & history**
+     - For each target application, collect Sync Status, Health Status, Source, Destination, Conditions, and Last Operation State.
+     - Check deployment history to compare the current revision against the last healthy one.
+  4. **Classify live vs. desired drift**
+     - Run a read-only diff and classify any drift as **real** (Git-managed spec fields) or **cosmetic** (`.status`, controller-set, or injected fields).
+  5. **Collect deep diagnostics (if needed)**
+     - For degraded resources or inconclusive diffs, inspect resource events and collect relevant controller or pod logs (see `references/diagnostics.md`).
+  6. **Synthesize findings**
+     Output a concise brief with:
+     - **Current State:** Sync status, Health status, and active revision (or a summary table if auditing multiple apps).
+     - **Root Cause (or Top Hypotheses):** Backed by exact error messages, diff classifications, or log lines.
+     - **Evidence Timeline:** Key events/revisions in chronological order.
+     - **Recommended Next Actions:** Concrete commands or PR changes for a human operator to apply (do not execute them).
+
+extensions:
+  - type: builtin
+    name: developer
+    bundled: true
