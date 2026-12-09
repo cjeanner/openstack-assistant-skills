@@ -1,0 +1,113 @@
+name: Validate Goose Recipes
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "recipes/**"
+      - ".github/workflows/validate-recipes.yml"
+  pull_request:
+    paths:
+      - "recipes/**"
+      - ".github/workflows/validate-recipes.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      # No official Goose GitHub Action or published container image exists as of
+      # 2026-12-09 (verified: https://github.com/aaif-goose/goose has no
+      # action in the Marketplace and no ghcr.io/docker.io image published;
+      # only a Dockerfile for local builds and release tarballs). We therefore
+      # download the Linux x86_64 CLI tarball directly — without executing the
+      # upstream `download_cli.sh` — and verify its integrity before use.
+      #
+      # Supply-chain hardening:
+      #   1. SHA-256 is fetched from the GitHub Releases API (`assets[].digest`)
+      #      over TLS and compared with `sha256sum -c` before extraction.
+      #      The API response is authenticated via `GITHUB_TOKEN` when available,
+      #      raising the bar for MITM/registry compromise.
+      #   2. The pinned `actions/checkout` commit SHA prevents action-tag
+      #      hijacking.
+      #   3. For stricter policy, pin `GOOSE_VERSION` to an immutable tag
+      #      (e.g. `v1.62.0`) and replace the `stable` alias below with that
+      #      tag; then set `EXPECTED_SHA256` to the tarball's published digest
+      #      (visible at https://github.com/aaif-goose/goose/releases/tag/<tag>)
+      #      and remove the API lookup. Dependabot/renovate can bump the pin.
+      #   4. Upstream builds publish SLSA provenance via
+      #      `actions/attest-build-provenance`; if your org requires it, add a
+      #      `gh attestation verify` step (requires gh >= 2.65 and
+      #      `attestations: read` permission).
+      - name: Install Goose CLI (verified tarball, no pipe-to-bash)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Use "stable" for latest, or pin to an immutable release like "v1.62.0"
+          GOOSE_VERSION: stable
+          GOOSE_TARBALL: goose-x86_64-unknown-linux-gnu.tar.gz
+        run: |
+          set -euo pipefail
+
+          API_URL="https://api.github.com/repos/aaif-goose/goose/releases/tags/${GOOSE_VERSION}"
+          TARBALL_URL="https://github.com/aaif-goose/goose/releases/download/${GOOSE_VERSION}/${GOOSE_TARBALL}"
+
+          echo "Downloading tarball: ${TARBALL_URL}"
+          curl -fsSL --retry 3 --proto '=https' --tlsv1.2 -o /tmp/goose.tar.gz "${TARBALL_URL}"
+
+          echo "Fetching expected SHA-256 from Releases API: ${API_URL}"
+          # Prefer authenticated API call to reduce tampering risk
+          if [ -n "${GH_TOKEN:-}" ]; then
+            API_JSON=$(curl -fsSL --retry 3 --proto '=https' --tlsv1.2 \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "${API_URL}")
+          else
+            API_JSON=$(curl -fsSL --retry 3 --proto '=https' --tlsv1.2 \
+              -H "Accept: application/vnd.github+json" \
+              "${API_URL}")
+          fi
+
+          EXPECTED_SHA256=$(echo "${API_JSON}" | jq -r --arg name "${GOOSE_TARBALL}" \
+            '.assets[] | select(.name == $name) | .digest' | cut -d: -f2)
+
+          if [ -z "${EXPECTED_SHA256}" ] || [ "${EXPECTED_SHA256}" = "null" ]; then
+            echo "::error::Could not resolve digest for ${GOOSE_TARBALL} from ${API_URL}"
+            exit 1
+          fi
+
+          echo "Verifying SHA-256: ${EXPECTED_SHA256}"
+          echo "${EXPECTED_SHA256}  /tmp/goose.tar.gz" | sha256sum -c -
+
+          echo "Extracting to ~/.local/bin"
+          mkdir -p "${HOME}/.local/bin"
+          tar -xzf /tmp/goose.tar.gz -C "${HOME}/.local/bin"
+          chmod +x "${HOME}/.local/bin/goose"
+          rm -f /tmp/goose.tar.gz
+
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+          "${HOME}/.local/bin/goose" --version
+
+      - name: Show Goose version
+        run: goose --version
+
+      - name: Validate recipes with goose
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(recipes/*.yaml recipes/*.yml)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No recipe files found under recipes/"
+            exit 1
+          fi
+          for f in "${files[@]}"; do
+            echo "→ validating $f"
+            goose recipe validate "$f"
+          done
