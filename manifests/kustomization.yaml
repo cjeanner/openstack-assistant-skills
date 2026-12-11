@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+configMapGenerator:
+  - name: openstack-goose-skills
+    files:
+      - skills/argocd-readonly/SKILL.md=../skills/argocd-readonly/SKILL.md
+      - skills/argocd-readonly/references/auth.md=../skills/argocd-readonly/references/auth.md
+      - skills/argocd-readonly/references/diagnostics.md=../skills/argocd-readonly/references/diagnostics.md
+      - skills/argocd-readonly/references/diffing.md=../skills/argocd-readonly/references/diffing.md
+      - skills/argocd-readonly/references/listing.md=../skills/argocd-readonly/references/listing.md
+      - skills/argocd-application-status/SKILL.md=../skills/argocd-application-status/SKILL.md
+      - skills/argocd-application-status/references/target-revision.md=../skills/argocd-application-status/references/target-revision.md
+      - skills/argocd-application-status/references/sync-policy.md=../skills/argocd-application-status/references/sync-policy.md
+      - skills/gitops-discover/SKILL.md=../skills/gitops-discover/SKILL.md
+      - skills/gitops-discover/references/overlays.md=../skills/gitops-discover/references/overlays.md
+      - skills/gitops-discover/references/revisions.md=../skills/gitops-discover/references/revisions.md
+      - skills/gitops-discover/references/checkout.md=../skills/gitops-discover/references/checkout.md
+      - skills/gitops-overlay/SKILL.md=../skills/gitops-overlay/SKILL.md
+      - skills/gitops-overlay/references/editing.md=../skills/gitops-overlay/references/editing.md
+      - skills/gitops-overlay/references/propose.md=../skills/gitops-overlay/references/propose.md
+      - skills/gitops-proposal/SKILL.md=../skills/gitops-proposal/SKILL.md
+      - skills/gitops-proposal/references/status.md=../skills/gitops-proposal/references/status.md
+      - skills/gitops-proposal/references/rhoso-pattern.md=../skills/gitops-proposal/references/rhoso-pattern.md
+  - name: openstack-goose-recipes
+    files:
+      - recipes/argocd-trace.yaml=../recipes/argocd-trace.yaml
+      - recipes/gitops-overlay-patch.yaml=../recipes/gitops-overlay-patch.yaml
+      - recipes/gitops-application-patch.yaml=../recipes/gitops-application-patch.yaml

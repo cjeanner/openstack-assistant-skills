@@ -27,6 +27,7 @@ Inspect ArgoCD applications, state, diffs, logs, and manifests without mutating 
 2. **List & inspect apps** — jq-based filtering and summaries in [listing](references/listing.md).
 3. **Diff desired vs live** — drift classification and pre-push local preview in [diffing](references/diffing.md).
 4. **Diagnose** — resources, manifests, history, logs, events, rendered Helm values in [diagnostics](references/diagnostics.md).
+5. **App config** — for auto-sync / targetRevision (SHA vs tag vs branch) audits see the `argocd-application-status` skill.
 
 ## Docs
 

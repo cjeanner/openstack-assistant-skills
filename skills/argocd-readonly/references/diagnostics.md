@@ -10,8 +10,10 @@ argocd proj list --grpc-web -o json
 argocd repo list --grpc-web -o json
 argocd cluster list --grpc-web -o json
 
-# Sync policy & operation state / retryCount
-oc get application <APP> -n <NAMESPACE> -o jsonpath='{.spec.syncPolicy}'
+# App configuration (→ `argocd-application-status` skill)
+# For syncPolicy, targetRevision class, and auto-sync audit see the
+# `argocd-application-status` skill references (target-revision.md, sync-policy.md).
+# Quick operation state:
 argocd app get <APP> --grpc-web -o json | jq '.status.operationState // "no operation state"'
 
 # Logs & events (always bound output with --tail / --since; never use -f/--follow)
